@@ -1,0 +1,15 @@
+# Gradle and build output
+.gradle/
+build/
+/app/build/
+captures/
+
+# Local SDK path and signing material
+local.properties
+*.jks
+*.keystore
+
+# IDE and OS
+.idea/
+*.iml
+.DS_Store
