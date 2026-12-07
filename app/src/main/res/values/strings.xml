@@ -4,13 +4,14 @@
 
     <!-- Calculator -->
     <string name="expression_hint">Expression, e.g. (2 + 3) × 4</string>
-    <string name="expression_description">Expression to evaluate</string>
     <string name="action_evaluate">Evaluate</string>
-    <string name="result_label">Result</string>
-    <string name="steps_label">Steps</string>
     <string name="no_steps">Nothing to simplify: the expression is a single number.</string>
-    <string name="recent_label">Recent</string>
-    <string name="history_empty">Calculations you evaluate appear here.</string>
+    <string name="history_empty">No calculations to show.</string>
+    <string name="search_hint">Search recent calculations</string>
+    <string name="menu_share">Share history</string>
+    <string name="menu_export">Save as CSV</string>
+    <string name="export_done">History saved</string>
+    <string name="export_failed">Could not save the file</string>
     <string name="history_item">%1$s = %2$s</string>
     <string name="menu_text_tools">Text tools</string>
     <string name="menu_clear_history">Clear history</string>
@@ -46,4 +47,12 @@
     <string name="action_dedupe">Remove duplicate lines</string>
     <string name="action_undo">Undo</string>
     <string name="text_stats">%1$d words · %2$d characters · %3$d lines</string>
+
+    <!-- Workbench -->
+    <string name="action_workbench">Show as a tree</string>
+    <string name="title_workbench">Expression tree</string>
+    <string name="node_description">%1$s equals %2$s, level %3$d</string>
+    <string name="outline_line">%1$s = %2$s</string>
+    <string name="outline_description">Expression outline</string>
+    <string name="step_none">%1$s is a number, so it needs no step.</string>
 </resources>

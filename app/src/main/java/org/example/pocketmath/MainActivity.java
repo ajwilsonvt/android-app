@@ -1,142 +1,157 @@
 package org.example.pocketmath;
 
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
-import android.support.v7.app.AppCompatActivity;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.KeyEvent;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.EditorInfo;
-import android.widget.AdapterView;
 import android.widget.ArrayAdapter;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ListView;
 import android.widget.TextView;
 import android.widget.Toast;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
+import androidx.lifecycle.ViewModelProvider;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import org.example.pocketmath.engine.Evaluation;
 import org.example.pocketmath.engine.EvaluationException;
 import org.example.pocketmath.engine.Evaluator;
-import org.example.pocketmath.history.HistoryDbHelper;
 import org.example.pocketmath.history.HistoryEntry;
-import org.example.pocketmath.history.HistoryRepository;
-import org.example.pocketmath.history.HistoryTask;
+import org.example.pocketmath.history.HistoryExport;
 
 /**
  * Calculator screen: evaluates exact integer expressions, explains each step,
- * and keeps recent calculations in local storage.
+ * and searches, shares and exports recent calculations.
  */
-public class MainActivity extends AppCompatActivity implements HistoryTask.Listener {
+public class MainActivity extends ScreenActivity {
 
-    // The expression whose result is on screen. Re-evaluating it after
-    // rotation is instant and deterministic, so only the text is saved.
-    private static final String STATE_SHOWN_EXPRESSION = "shown_expression";
-
+    private MainViewModel model;
     private EditText expression;
     private TextView result;
     private TextView error;
-    private TextView stepsLabel;
-    private View stepsScroll;
     private TextView steps;
-    private TextView historyEmpty;
+    private View workbench;
     private ArrayAdapter<HistoryEntry> historyAdapter;
-    private HistoryRepository history;
-    private String shownExpression;
+    private List<HistoryEntry> shownHistory = new ArrayList<>();
+
+    // The system file picker grants access to the one file chosen, so no storage permission is needed.
+    private final ActivityResultLauncher<String> createCsv = registerForActivityResult(
+            new ActivityResultContracts.CreateDocument("text/csv"), this::writeCsv);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_main);
+        showScreen(R.layout.activity_main, false);
+        model = new ViewModelProvider(this).get(MainViewModel.class);
 
-        expression = (EditText) findViewById(R.id.expression);
-        result = (TextView) findViewById(R.id.result);
-        error = (TextView) findViewById(R.id.error);
-        stepsLabel = (TextView) findViewById(R.id.steps_label);
-        stepsScroll = findViewById(R.id.steps_scroll);
-        steps = (TextView) findViewById(R.id.steps);
-        historyEmpty = (TextView) findViewById(R.id.history_empty);
-        history = new HistoryRepository(new HistoryDbHelper(this));
+        expression = findViewById(R.id.expression);
+        result = findViewById(R.id.result);
+        error = findViewById(R.id.error);
+        steps = findViewById(R.id.steps);
+        workbench = findViewById(R.id.open_workbench);
 
-        Button evaluate = (Button) findViewById(R.id.evaluate);
-        evaluate.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                evaluate(true);
+        findViewById(R.id.evaluate).setOnClickListener(v -> evaluate());
+        expression.setOnEditorActionListener((v, actionId, event) -> {
+            boolean enterKey = event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
+                    && event.getAction() == KeyEvent.ACTION_DOWN;
+            if (actionId == EditorInfo.IME_ACTION_DONE || enterKey) {
+                evaluate();
+                return true;
             }
+            return false;
         });
-        expression.setOnEditorActionListener(new TextView.OnEditorActionListener() {
-            @Override
-            public boolean onEditorAction(TextView v, int actionId, KeyEvent event) {
-                boolean enterKey = event != null && event.getKeyCode() == KeyEvent.KEYCODE_ENTER
-                        && event.getAction() == KeyEvent.ACTION_DOWN;
-                if (actionId == EditorInfo.IME_ACTION_DONE || enterKey) {
-                    evaluate(true);
-                    return true;
-                }
-                return false;
-            }
-        });
+        workbench.setOnClickListener(v -> startActivity(new Intent(this, WorkbenchActivity.class)
+                .putExtra(WorkbenchActivity.EXTRA_EXPRESSION, model.shownExpression())));
 
-        setUpHistoryList();
-
-        if (savedInstanceState != null) {
-            shownExpression = savedInstanceState.getString(STATE_SHOWN_EXPRESSION);
-            if (shownExpression != null) {
-                show(shownExpression, false);
-            }
+        setUpHistory();
+        if (model.shownExpression() != null) {
+            show(model.shownExpression(), false);
         }
-        HistoryTask.load(history, this);
     }
 
-    private void setUpHistoryList() {
-        historyAdapter = new ArrayAdapter<HistoryEntry>(this, R.layout.item_history, new ArrayList<HistoryEntry>()) {
+    private void setUpHistory() {
+        historyAdapter = new ArrayAdapter<HistoryEntry>(this, R.layout.item_history, new ArrayList<>()) {
+            @NonNull
             @Override
-            public View getView(int position, View convertView, ViewGroup parent) {
+            public View getView(int position, View convertView, @NonNull ViewGroup parent) {
                 TextView row = (TextView) super.getView(position, convertView, parent);
                 HistoryEntry entry = getItem(position);
                 row.setText(getString(R.string.history_item, entry.expression, entry.result));
                 return row;
             }
         };
-        ListView list = (ListView) findViewById(R.id.history);
+        ListView list = findViewById(R.id.history);
         list.setAdapter(historyAdapter);
-        list.setOnItemClickListener(new AdapterView.OnItemClickListener() {
+        list.setEmptyView(findViewById(R.id.history_empty));
+        list.setOnItemClickListener((parent, view, position, id) -> {
+            HistoryEntry entry = historyAdapter.getItem(position);
+            expression.setText(entry.expression);
+            expression.setSelection(entry.expression.length());
+            show(entry.expression, false);
+        });
+        model.history().observe(this, entries -> {
+            shownHistory = entries;
+            historyAdapter.clear();
+            historyAdapter.addAll(entries);
+        });
+
+        EditText search = findViewById(R.id.search);
+        search.setText(model.query());
+        search.addTextChangedListener(new TextWatcher() {
             @Override
-            public void onItemClick(AdapterView<?> parent, View view, int position, long id) {
-                HistoryEntry entry = historyAdapter.getItem(position);
-                expression.setText(entry.expression);
-                expression.setSelection(entry.expression.length());
-                show(entry.expression, false);
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                if (!s.toString().equals(model.query())) {
+                    model.search(s.toString());
+                }
             }
         });
     }
 
-    private void evaluate(boolean record) {
-        show(expression.getText().toString(), record);
+    private void evaluate() {
+        show(expression.getText().toString(), true);
     }
 
     /** Evaluates and displays the expression; successful results are optionally saved. */
     private void show(String input, boolean record) {
-        shownExpression = input;
+        model.setShownExpression(input);
         try {
             Evaluation evaluation = Evaluator.evaluate(input);
             String value = Explanations.number(evaluation.value);
             result.setText(value);
             error.setVisibility(View.GONE);
             steps.setText(Explanations.steps(getResources(), evaluation.steps));
-            setStepsVisible(true);
+            steps.setVisibility(View.VISIBLE);
+            workbench.setVisibility(View.VISIBLE);
             if (record) {
-                HistoryTask.add(history, this, input.trim(), value);
+                model.record(input.trim(), value);
             }
         } catch (EvaluationException e) {
             result.setText("");
             error.setText(Explanations.error(getResources(), e));
             error.setVisibility(View.VISIBLE);
-            setStepsVisible(false);
+            steps.setVisibility(View.GONE);
+            workbench.setVisibility(View.GONE);
             highlight(e.getPosition());
         }
     }
@@ -150,25 +165,29 @@ public class MainActivity extends AppCompatActivity implements HistoryTask.Liste
         }
     }
 
-    private void setStepsVisible(boolean visible) {
-        int visibility = visible ? View.VISIBLE : View.GONE;
-        stepsLabel.setVisibility(visibility);
-        stepsScroll.setVisibility(visibility);
-    }
-
-    @Override
-    public void onHistoryLoaded(List<HistoryEntry> entries) {
-        historyAdapter.clear();
-        for (HistoryEntry entry : entries) {
-            historyAdapter.add(entry);
+    private void writeCsv(Uri target) {
+        if (target == null) {
+            return;
         }
-        historyEmpty.setVisibility(entries.isEmpty() ? View.VISIBLE : View.GONE);
+        try (OutputStream out = getContentResolver().openOutputStream(target, "wt")) {
+            if (out == null) {
+                throw new IOException("no stream");
+            }
+            out.write(HistoryExport.csv(shownHistory).getBytes(StandardCharsets.UTF_8));
+            toast(R.string.export_done);
+        } catch (IOException e) {
+            toast(R.string.export_failed);
+        }
     }
 
-    @Override
-    protected void onSaveInstanceState(Bundle outState) {
-        super.onSaveInstanceState(outState);
-        outState.putString(STATE_SHOWN_EXPRESSION, shownExpression);
+    private void share() {
+        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, HistoryExport.text(shownHistory));
+        startActivity(Intent.createChooser(send, getString(R.string.menu_share)));
+    }
+
+    private void toast(int message) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
     }
 
     @Override
@@ -178,17 +197,24 @@ public class MainActivity extends AppCompatActivity implements HistoryTask.Liste
     }
 
     @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
+    public boolean onOptionsItemSelected(@NonNull MenuItem item) {
         int id = item.getItemId();
         if (id == R.id.action_text_tools) {
             startActivity(new Intent(this, TextToolsActivity.class));
-            return true;
+        } else if (id == R.id.action_share) {
+            share();
+        } else if (id == R.id.action_export) {
+            try {
+                createCsv.launch("calculations.csv");
+            } catch (ActivityNotFoundException e) {
+                toast(R.string.export_failed);
+            }
+        } else if (id == R.id.action_clear_history) {
+            model.clearHistory();
+            toast(R.string.history_cleared);
+        } else {
+            return super.onOptionsItemSelected(item);
         }
-        if (id == R.id.action_clear_history) {
-            HistoryTask.clear(history, this);
-            Toast.makeText(this, R.string.history_cleared, Toast.LENGTH_SHORT).show();
-            return true;
-        }
-        return super.onOptionsItemSelected(item);
+        return true;
     }
 }

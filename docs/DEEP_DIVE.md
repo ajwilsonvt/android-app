@@ -1,6 +1,6 @@
 # How Pocket Math works
 
-Pocket Math is a native Android app in Java with two screens: an exact integer calculator that explains its work, and a set of text tools. It targets Android 4.0.3 and up with the AppCompat support library, and needs no network access. This document covers the parts worth studying: a hand-written expression engine, overflow-proof arithmetic, keeping logic testable without a device, and the Android lifecycle details that keep work from vanishing on rotation.
+Pocket Math is a native Android app in Java with two screens: an exact integer calculator that explains its work, and a set of text tools. It runs on Android 6.0 and up, targets API 36 with Material 3, and needs no network access. This document covers the parts worth studying: a hand-written expression engine, overflow-proof arithmetic, keeping logic testable without a device, and the Android lifecycle details that keep work from vanishing on rotation.
 
 ## 1. An engine with no Android in it
 
@@ -35,7 +35,7 @@ Recursive descent has one classic weakness: input like `((((((…` or `------1` 
 
 ## 3. Arithmetic that never lies
 
-Java's `long` arithmetic silently wraps: `Long.MAX_VALUE + 1` is a large negative number. `Math.addExact` and its relatives would catch that, but they only exist on Android API 24+, and this app runs on API 15. `CheckedMath` implements the checks directly:
+Java's `long` arithmetic silently wraps: `Long.MAX_VALUE + 1` is a large negative number. `Math.addExact` and its relatives would catch that, but they only exist on Android API 24+, and this app runs on API 23. `CheckedMath` implements the checks directly:
 
 - **Addition** overflows exactly when both operands have the same sign and the result's sign differs: `((a ^ r) & (b ^ r)) < 0`.
 - **Subtraction** overflows when the operands differ in sign and the result's sign differs from the first operand: `((a ^ b) & (a ^ r)) < 0`.
@@ -70,28 +70,26 @@ Each transformation offers a one-step **Undo**.
 
 ## 6. Surviving rotation and process death
 
-An Android activity is destroyed and recreated on rotation, and its process can be killed in the background. The app keeps the user's work through both without storing anything large:
+A `ViewModel` outlives rotation, and its `SavedStateHandle` also survives the process being killed. The calculator saves only the shown expression and the search text, then recomputes: evaluation is deterministic and takes microseconds. Text fields keep their own contents, the text tools save the pending undo, and the tree screen saves the selected node.
 
-- **Text fields** keep their contents automatically, because `EditText` views with an id save their own state.
-- **The calculator** saves only the expression whose result is on screen. On recreation it re-evaluates it. Evaluation is deterministic and takes microseconds, so recomputing beats serializing the result and steps.
-- **The text tools** save the pending Undo text in the instance-state bundle.
+## 7. History: versions, search and export
 
-## 7. Local history without blocking the UI
+The schema is an ordered list of changes, one per version. A new database runs them all and an old one runs only what it lacks, so there is a single definition. Version 2 adds `search_text`: the expression and result with spacing and digit grouping removed and operator symbols unified, so `1000*3` finds `1,000 × 3`. The upgrade backfills existing rows inside the helper's transaction.
 
-History is a single SQLite table managed by a `SQLiteOpenHelper`, with an explicit schema version and an `onUpgrade` hook so a future schema change migrates data instead of dropping it. Each insert also trims the table to the newest 50 rows, in the same transaction.
+Disk work runs on one background thread, which keeps each read behind the write before it. **Share** sends plain text through the share sheet. **Save as CSV** uses the Storage Access Framework, which grants access to the single file the user picks, so the app requests no storage permission. Cells that begin like a spreadsheet formula are prefixed so they stay text. Export contains what the list shows, including any search filter.
 
-Disk access never runs on the main thread. `HistoryTask` is an `AsyncTask` that performs one operation (load, add, or clear) and posts the refreshed list back. It holds its listener through a `WeakReference`, so a task that finishes after a rotation cannot keep the old activity alive.
+## 8. The expression workbench
 
-## 8. Layouts and resources
+The parser records each node's character range, including its parentheses, and each step records the node it reduced. `TreeModel` is pure Java: leaves take successive columns, parents sit centered over their children, so subtrees cannot overlap. Selecting a node highlights its characters and its derivation step.
 
-- Every user-visible string, including error messages and step templates, lives in `strings.xml`, ready for translation.
-- Portrait stacks the calculator above the history. `layout-land/` places them side by side. Both orientations `<include>` the same two panels, so there is one definition of each.
-- Results and errors are **live regions**, so TalkBack announces them on Android 4.4+. History rows are at least 48 dp tall to be comfortable touch targets.
+A custom `View` draws shapes that accessibility services cannot see. `ExploreByTouchHelper` exposes each node as a **virtual view** with a description, bounds and a click action, so TalkBack can explore the canvas. Left and right arrows move between nodes with a hardware keyboard, and a plain list underneath gives the same tree as indented text for switch access or anyone who prefers reading it.
 
-## 9. How it's tested
+## 9. Layouts, themes and insets
 
-JVM unit tests (JUnit 4) cover:
+The app draws edge to edge and pads its root by the system bars, cutout and keyboard. Material 3 `DayNight` supplies light and dark colors. `values-land` and `values-sw600dp` point the main layout at a two-pane version, which reuses the same two panels. Buttons are at least 48 dp tall, and predictive back is enabled.
 
-- **Parser and evaluator:** precedence, associativity, Unicode operator symbols, the exact `long` boundaries, overflow at the responsible operator, refusal to round, syntax errors with positions, hostile nesting and length, and step order.
-- **`CheckedMath`:** results exactly at the limits, and every overflow case for each operation.
-- **Text tools:** paragraph-preserving clean-up, locale-aware casing (Turkish dotted İ, French accents), duplicate removal, and code-point counting with emoji.
+## 10. How it's tested
+
+- **JVM unit tests** cover the parser and evaluator, `CheckedMath`, text tools, tree layout, search normalization, schema steps and CSV output.
+- **Instrumented tests** cover evaluate → recreate → open the tree, and upgrading a version 1 database. They need a device.
+- TalkBack, keyboard and large-screen behavior have no automated check.

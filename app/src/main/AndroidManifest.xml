@@ -1,16 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="org.example.pocketmath">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <application
         android:allowBackup="true"
         android:icon="@android:drawable/sym_def_app_icon"
         android:label="@string/app_name"
         android:supportsRtl="true"
+        android:enableOnBackInvokedCallback="true"
         android:theme="@style/AppTheme">
 
         <activity
             android:name=".MainActivity"
+            android:exported="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -23,10 +24,11 @@
             android:label="@string/title_text_tools"
             android:parentActivityName=".MainActivity"
             android:windowSoftInputMode="adjustResize">
-            <!-- Up navigation on API 15, before parentActivityName existed. -->
-            <meta-data
-                android:name="android.support.PARENT_ACTIVITY"
-                android:value=".MainActivity" />
         </activity>
+
+        <activity
+            android:name=".WorkbenchActivity"
+            android:label="@string/title_workbench"
+            android:parentActivityName=".MainActivity" />
     </application>
 </manifest>

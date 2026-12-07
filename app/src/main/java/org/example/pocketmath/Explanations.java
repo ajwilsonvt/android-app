@@ -22,17 +22,21 @@ final class Explanations {
         }
         StringBuilder text = new StringBuilder();
         for (int i = 0; i < steps.size(); i++) {
-            Step step = steps.get(i);
-            String line = step.negation
-                    ? resources.getString(R.string.step_negation, number(step.right), number(step.result))
-                    : resources.getString(R.string.step_binary, number(step.left), step.operator.symbol(),
-                            number(step.right), number(step.result));
             if (i > 0) {
                 text.append('\n');
             }
-            text.append(resources.getString(R.string.step_numbered, i + 1, line));
+            text.append(step(resources, steps.get(i), i));
         }
         return text.toString();
+    }
+
+    /** One numbered step; index is zero-based. */
+    static String step(Resources resources, Step step, int index) {
+        String line = step.negation
+                ? resources.getString(R.string.step_negation, number(step.right), number(step.result))
+                : resources.getString(R.string.step_binary, number(step.left), step.operator.symbol(),
+                        number(step.right), number(step.result));
+        return resources.getString(R.string.step_numbered, index + 1, line);
     }
 
     static String error(Resources resources, EvaluationException e) {

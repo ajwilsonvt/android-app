@@ -101,7 +101,7 @@ public final class Parser {
     private Node primary() throws EvaluationException {
         Token token = next();
         if (token.type == Token.Type.NUMBER) {
-            return new Node.Literal(parseLiteral(token), token.position);
+            return new Node.Literal(parseLiteral(token), token.position, token.text.length());
         }
         if (token.type == Token.Type.LEFT_PAREN) {
             Node inner = expression();
@@ -110,6 +110,7 @@ public final class Parser {
                 throw new EvaluationException(EvaluationException.Kind.MISSING_CLOSING_PARENTHESIS, closing.position,
                         "Missing ')' for the '(' at position " + (token.position + 1));
             }
+            inner.widen(token.position, closing.position + 1);
             return inner;
         }
         if (token.type == Token.Type.END) {

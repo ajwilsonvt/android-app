@@ -17,7 +17,7 @@ public class TextToolsTest {
     @Test
     public void caseConversionsRespectTheLocale() {
         assertEquals("TITLE", TextTools.upperCase("title", Locale.ENGLISH));
-        assertEquals("TİTLE", TextTools.upperCase("title", new Locale("tr")));
+        assertEquals("TİTLE", TextTools.upperCase("title", Locale.forLanguageTag("tr")));
         assertEquals("Hello World, It's 2016", TextTools.titleCase("hELLO wORLD, it's 2016", Locale.ENGLISH));
         assertEquals("École Élémentaire", TextTools.titleCase("école élémentaire", Locale.FRENCH));
     }

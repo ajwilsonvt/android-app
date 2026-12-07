@@ -1,14 +1,14 @@
 # Pocket Math
 
-**Java · Android SDK 24 · AppCompat · SQLite · minSdk 15**
+**Java 17 · Android · Material 3 · SQLite · minSdk 23 · targetSdk 36**
 
-An offline math and text companion for Android. The calculator evaluates integer expressions **exactly**, with every operation overflow-checked and no floating-point rounding, and explains each step. A second screen cleans up text and counts words, characters and lines. Recent calculations are kept in on-device SQLite.
+An offline math and text companion for Android. The calculator evaluates integer expressions **exactly**, with every operation overflow-checked and no floating-point rounding, and explains each step, and can draw the expression as a tree you can explore. A second screen cleans up text and counts words, characters and lines. Recent calculations are kept in on-device SQLite, where you can search, share or save them as CSV.
 
 ## Requirements
 
-- Android Studio 2.1+ with the Android SDK (platform 24, build-tools 24.0.1)
-- JDK 8
-- An Android device or emulator running Android 4.0.3 (API 15) or newer
+- Android Studio or the command-line tools with SDK platform 36 (Android Gradle Plugin 9.5)
+- JDK 17 or newer
+- A device or emulator running Android 6.0 (API 23) or newer. A debug APK can be built locally; there is no way to run it without Android.
 
 ## Build and run
 
@@ -16,7 +16,8 @@ Open the project in Android Studio and run the `app` configuration, or use the G
 
 ```sh
 ./gradlew installDebug       # build and install on a connected device or emulator
-./gradlew test               # JVM unit tests for the engine and text tools
+./gradlew test               # JVM unit tests for the pure Java packages
+./gradlew connectedAndroidTest   # main flow and database migration, on a device
 ```
 
 ## Layout
@@ -25,8 +26,9 @@ Open the project in Android Studio and run the `app` configuration, or use the G
 app/src/main/java/org/example/pocketmath/
   engine/     lexer, recursive-descent parser, checked evaluator (pure Java, no Android imports)
   text/       text clean-up and Unicode-aware counts (pure Java)
-  history/    SQLite storage for recent calculations
-  MainActivity, TextToolsActivity
+  tree/       expression tree layout (pure Java)
+  history/    SQLite storage, schema versions, search and export
+  Main, TextTools and Workbench screens
 app/src/test/ JUnit tests for engine and text
 ```
 

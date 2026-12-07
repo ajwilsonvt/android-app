@@ -9,8 +9,11 @@ public final class Step {
     public final long result;
     /** True for unary negation, where only {@code right} is meaningful. */
     public final boolean negation;
+    /** The tree node this step reduced. */
+    public final Node node;
 
-    Step(Operator operator, long left, long right, long result, boolean negation) {
+    Step(Operator operator, long left, long right, long result, boolean negation, Node node) {
+        this.node = node;
         this.operator = operator;
         this.left = left;
         this.right = right;

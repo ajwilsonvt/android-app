@@ -31,7 +31,7 @@ public final class Evaluator {
             long operand = evaluate(((Node.Negate) node).operand, steps);
             try {
                 long result = CheckedMath.negate(operand);
-                steps.add(new Step(Operator.SUBTRACT, 0, operand, result, true));
+                steps.add(new Step(Operator.SUBTRACT, 0, operand, result, true, node));
                 return result;
             } catch (ArithmeticException e) {
                 throw overflow(node, "−(" + operand + ")");
@@ -41,7 +41,7 @@ public final class Evaluator {
         long left = evaluate(binary.left, steps);
         long right = evaluate(binary.right, steps);
         long result = apply(binary, left, right);
-        steps.add(new Step(binary.operator, left, right, result, false));
+        steps.add(new Step(binary.operator, left, right, result, false, binary));
         return result;
     }
 

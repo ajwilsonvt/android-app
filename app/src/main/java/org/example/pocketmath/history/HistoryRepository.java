@@ -28,6 +28,7 @@ public final class HistoryRepository {
             values.put(HistoryDbHelper.COLUMN_EXPRESSION, expression);
             values.put(HistoryDbHelper.COLUMN_RESULT, result);
             values.put(HistoryDbHelper.COLUMN_CREATED_AT, System.currentTimeMillis());
+            values.put(HistoryDbHelper.COLUMN_SEARCH, HistorySearch.indexText(expression, result));
             db.insertOrThrow(HistoryDbHelper.TABLE, null, values);
             db.delete(HistoryDbHelper.TABLE,
                     HistoryDbHelper.COLUMN_ID + " NOT IN (SELECT " + HistoryDbHelper.COLUMN_ID + " FROM "
@@ -39,12 +40,16 @@ public final class HistoryRepository {
         }
     }
 
-    public List<HistoryEntry> recent() {
+    /** Newest first; a blank query returns everything. */
+    public List<HistoryEntry> search(String query) {
         List<HistoryEntry> entries = new ArrayList<HistoryEntry>();
+        String needle = HistorySearch.normalize(query);
+        String where = needle.isEmpty() ? null : HistoryDbHelper.COLUMN_SEARCH + " LIKE ? ESCAPE '\\'";
+        String[] arguments = needle.isEmpty() ? null : new String[] {HistorySearch.likePattern(needle)};
         Cursor cursor = helper.getReadableDatabase().query(HistoryDbHelper.TABLE,
                 new String[] {HistoryDbHelper.COLUMN_ID, HistoryDbHelper.COLUMN_EXPRESSION,
                         HistoryDbHelper.COLUMN_RESULT, HistoryDbHelper.COLUMN_CREATED_AT},
-                null, null, null, null, HistoryDbHelper.COLUMN_ID + " DESC", String.valueOf(MAX_ENTRIES));
+                where, arguments, null, null, HistoryDbHelper.COLUMN_ID + " DESC", String.valueOf(MAX_ENTRIES));
         try {
             while (cursor.moveToNext()) {
                 entries.add(new HistoryEntry(cursor.getLong(0), cursor.getString(1), cursor.getString(2),

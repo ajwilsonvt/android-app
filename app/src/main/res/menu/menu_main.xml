@@ -6,6 +6,14 @@
         android:title="@string/menu_text_tools"
         app:showAsAction="ifRoom|withText" />
     <item
+        android:id="@+id/action_share"
+        android:title="@string/menu_share"
+        app:showAsAction="never" />
+    <item
+        android:id="@+id/action_export"
+        android:title="@string/menu_export"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_clear_history"
         android:title="@string/menu_clear_history"
         app:showAsAction="never" />

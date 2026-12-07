@@ -1,27 +1,24 @@
 package org.example.pocketmath;
 
 import android.os.Bundle;
-import android.support.v7.app.ActionBar;
-import android.support.v7.app.AppCompatActivity;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.TextView;
+import androidx.lifecycle.ViewModelProvider;
 import java.util.Locale;
 import org.example.pocketmath.text.TextStats;
 import org.example.pocketmath.text.TextTools;
 
 /** Text clean-up tools with live word, character and line counts and one-step undo. */
-public class TextToolsActivity extends AppCompatActivity {
-
-    private static final String STATE_UNDO = "undo_text";
+public class TextToolsActivity extends ScreenActivity {
 
     private EditText text;
     private TextView stats;
     private Button undo;
-    private String undoText;
+    private TextToolsViewModel model;
 
     private interface Transform {
         String apply(String input, Locale locale);
@@ -30,15 +27,12 @@ public class TextToolsActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_text_tools);
-        ActionBar actionBar = getSupportActionBar();
-        if (actionBar != null) {
-            actionBar.setDisplayHomeAsUpEnabled(true);
-        }
+        showScreen(R.layout.activity_text_tools, true);
+        model = new ViewModelProvider(this).get(TextToolsViewModel.class);
 
-        text = (EditText) findViewById(R.id.text);
-        stats = (TextView) findViewById(R.id.stats);
-        undo = (Button) findViewById(R.id.undo);
+        text = findViewById(R.id.text);
+        stats = findViewById(R.id.stats);
+        undo = findViewById(R.id.undo);
 
         text.addTextChangedListener(new TextWatcher() {
             @Override
@@ -88,16 +82,14 @@ public class TextToolsActivity extends AppCompatActivity {
         undo.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                if (undoText != null) {
-                    replaceText(undoText);
+                if (model.undoText() != null) {
+                    replaceText(model.undoText());
                     setUndo(null);
                 }
             }
         });
 
-        if (savedInstanceState != null) {
-            setUndo(savedInstanceState.getString(STATE_UNDO));
-        }
+        setUndo(model.undoText());
         updateStats();
     }
 
@@ -121,18 +113,12 @@ public class TextToolsActivity extends AppCompatActivity {
     }
 
     private void setUndo(String value) {
-        undoText = value;
+        model.setUndoText(value);
         undo.setEnabled(value != null);
     }
 
     private void updateStats() {
         TextStats counts = TextStats.of(text.getText().toString());
         stats.setText(getString(R.string.text_stats, counts.words, counts.characters, counts.lines));
-    }
-
-    @Override
-    protected void onSaveInstanceState(Bundle outState) {
-        super.onSaveInstanceState(outState);
-        outState.putString(STATE_UNDO, undoText);
     }
 }
